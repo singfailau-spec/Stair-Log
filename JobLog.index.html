@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Stair Job Log v4</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    :root {
+      --bg: #f6f2ec;
+      --card: #ffffff;
+      --ink: #2c211a;
+      --muted: #786658;
+      --accent: #9c6234;
+      --accent-dark: #7a4923;
+      --line: #e4dad0;
+    }
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding-bottom: 92px;
+    }
+    .portfolio-mode .private-only { display: none !important; }
+    .portfolio-mode .portfolio-only { display: block !important; }
+    .portfolio-only { display: none; }
+    .stepper-btn {
+      width: 34px; height: 34px;
+      border-radius: 10px;
+      background: #efe7dd;
+      color: var(--ink);
+      font-weight: 700;
+      display: inline-flex; align-items: center; justify-content: center;
+      user-select: none;
+    }
+    .stepper-btn:active { background: #dfd1c0; }
+    .chip {
+      padding: 6px 12px;
+      border-radius: 9999px;
+      border: 1px solid var(--line);
+      background: #faf7f3;
+      font-size: 13px;
+      color: var(--ink);
+      cursor: pointer;
+    }
+    .chip.active {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+    }
+  </style>
+</head>
+<body>
+  <!-- Header -->
+  <header class="sticky top-0 z-30 bg-[#2c211a] text-white px-4 py-3 shadow">
+    <div class="max-w-xl mx-auto flex items-center justify-between gap-2">
+      <div>
+        <h1 class="text-base font-bold tracking-wide">Stair Job Log <span class="text-xs font-normal text-amber-300">v4</span></h1>
+        <p id="modeLabel" class="text-[11px] text-stone-300">私密紀錄模式（顯示價錢/筆記）</p>
+      </div>
+      <div class="flex items-center gap-2">
+        <button onclick="exportBackup()" class="text-xs bg-stone-700 hover:bg-stone-600 px-2.5 py-1.5 rounded-lg">備份</button>
+        <label class="text-xs bg-stone-700 hover:bg-stone-600 px-2.5 py-1.5 rounded-lg cursor-pointer">
+          還原
+          <input type="file" accept=".json" class="hidden" onchange="importBackup(event)" />
+        </label>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content -->
+  <main class="max-w-xl mx-auto px-4 pt-4">
+    <!-- List View -->
+    <section id="listView" class="space-y-3"></section>
+
+    <!-- Detail View -->
+    <section id="detailView" class="hidden space-y-4"></section>
+
+    <!-- Form View -->
+    <section id="formView" class="hidden bg-white rounded-2xl p-4 shadow-sm border border-[#e4dad0] space-y-5">
+      <div class="flex items-center justify-between">
+        <h2 id="formTitle" class="text-lg font-bold">開新 Job</h2>
+        <button onclick="showList()" class="text-sm text-[#786658]">取消</button>
+      </div>
+
+      <!-- Preview Title -->
+      <div class="bg-[#faf7f3] border border-[#e4dad0] rounded-xl p-3 text-xs space-y-1">
+        <div class="text-[#786658]">自動標題預覽</div>
+        <div id="previewPrivateTitle" class="font-semibold text-[#2c211a]"></div>
+        <div id="previewPortfolioTitle" class="text-[#9c6234]"></div>
+      </div>
+
+      <!-- Basic Info -->
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="text-xs text-[#786658]">月份 (YYYY-MM)</label>
+          <input id="fDate" type="month" class="w-full mt-1 px-3 py-2 border border-[#e4dad0] rounded-xl text-sm" oninput="updateTitlePreview()" />
+        </div>
+        <div>
+          <label class="text-xs text-[#786658]">地區 (Area)</label>
+          <input id="fArea" type="text" placeholder="Pickering" class="w-full mt-1 px-3 py-2 border border-[#e4dad0] rounded-xl text-sm" oninput="updateTitlePreview()" />
+        </div>
+        <div>
+          <label class="text-xs text-[#786658]">木種/材料 (Material)</label>
+          <input id="fMaterial" type="text" placeholder="Red Oak" class="w-full mt-1 px-3 py-2 border border-[#e4dad0] rounded-xl text-sm" oninput="updateTitlePreview()" />
+        </div>
+        <div>
+          <label class="text-xs text-[#786658]">風格 (Style)</label>
+          <input id="fStyle" type="text" placeholder="Modern" class="w-full mt-1 px-3 py-2 border border-[#e4dad0] rounded-xl text-sm" oninput="updateTitlePreview()" />
+        </div>
+        <div>
+          <label class="text-xs text-[#786658]">顏色 / Stain</label>
+          <input id="fColor" type="text" placeholder="Natural Clear" class="w-full mt-1 px-3 py-2 border border-[#e4dad0] rounded-xl text-sm" />
+        </div>
+        <div>
+          <label class="text-xs text-[#786658]">參考價錢 ($CAD)</label>
+          <input id="fPrice" type="number" placeholder="4500" class="w-full mt-1 px-3 py-2 border border-[#e4dad0] rounded-xl text-sm" />
+        </div>
+      </div>
+
+      <!-- Treads Breakdown -->
+      <div>
+        <h3 class="text-sm font-bold mb-2">踏步結構 (Treads Breakdown) <span id="treadTotalBadge" class="text-xs font-normal text-[#9c6234] ml-1"></span></h3>
+        <div id="treadSteppers" class="space-y-2"></div>
+      </div>
+
+      <!-- Posts -->
+      <div>
+        <h3 class="text-sm font-bold mb-2">柱 (Posts)</h3>
+        <div id="postSteppers" class="space-y-2 mb-3"></div>
+        <div class="text-xs text-[#786658] mb-1.5">柱身款式 (Post Profile)</div>
+        <div id="postProfileChips" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- Handrail -->
+      <div>
+        <h3 class="text-sm font-bold mb-2">扶手 (Handrail)</h3>
+        <div id="handrailChips" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- Spindles -->
+      <div>
+        <h3 class="text-sm font-bold mb-2">欄杆柱 (Spindles)</h3>
+        <div id="spindleChips" class="flex flex-wrap gap-2"></div>
+      </div>
+
+      <!-- Notes -->
+      <div>
+        <label class="text-sm font-bold">踩坑筆記 / 問題解決 (私密)</label>
+        <textarea id="fNotes" rows="3" placeholder="例如：舊龍骨縮咗，用楔木墊平先鎖死..." class="w-full mt-1 px-3 py-2 border border-[#e4dad0] rounded-xl text-sm"></textarea>
+      </div>
+
+      <!-- Photos -->
+      <div class="space-y-3">
+        <div>
+          <label class="text-sm font-bold block mb-1">Before 相片（可選多張）</label>
+          <input type="file" accept="image/*" multiple onchange="handleFormPhotos(event, 'before')" class="text-xs" />
+          <div id="previewBefore" class="flex gap-2 overflow-x-auto mt-2"></div>
+        </div>
+        <div>
+          <label class="text-sm font-bold block mb-1">After 相片（可選多張）</label>
+          <input type="file" accept="image/*" multiple onchange="handleFormPhotos(event, 'after')" class="text-xs" />
+          <div id="previewAfter" class="flex gap-2 overflow-x-auto mt-2"></div>
+        </div>
+      </div>
+
+      <button onclick="saveJob()" class="w-full py-3 rounded-xl bg-[#9c6234] hover:bg-[#7a4923] text-white font-bold text-sm">儲存 Job 紀錄</button>
+    </section>
+  </main>
+
+  <!-- Image Modal -->
+  <div id="imgModal" class="hidden fixed inset-0 z-50 bg-black/90 flex items-center justify-center p-4" onclick="this.classList.add('hidden')">
+    <img id="imgModalSrc" class="max-w-full max-h-[85vh] rounded-lg" />
+  </div>
+
+  <!-- Bottom Nav -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-white border-t border-[#e4dad0] px-4 py-2.5">
+    <div class="max-w-xl mx-auto flex items-center justify-between gap-2">
+      <button onclick="showList()" class="flex-1 py-2 rounded-xl bg-[#f6f2ec] text-sm font-semibold">📋 紀錄清單</button>
+      <button onclick="toggleMode()" id="modeToggleBtn" class="flex-1 py-2 rounded-xl bg-[#2c211a] text-white text-sm font-semibold">✨ 作品集模式</button>
+      <button onclick="openNewForm()" class="flex-1 py-2 rounded-xl bg-[#9c6234] text-white text-sm font-semibold">+ 開新 Job</button>
+    </div>
+  </nav>
+
+  <script>
+    const STORAGE_KEY = 'stair_job_log_v4';
+    const TREAD_KEYS = [
+      { key: 'box', label: 'Box (封閉)' },
+      { key: 'cap1', label: '1S-Cap (單邊 Cap)' },
+      { key: 'cap2', label: '2S-Cap (雙邊 Cap)' },
+      { key: 'bull1', label: 'SGL-Bullhead (單邊 Bullhead)' },
+      { key: 'bull2', label: 'DBL-Bullhead (雙邊 Bullhead)' },
+      { key: 'winder', label: 'Winder (三角級)' },
+      { key: 'pie', label: 'Pie (扇形級)' },
+      { key: 'landing', label: 'Landing (平台)' }
+    ];
+    const POST_KEYS = [
+      { key: 'main', label: 'Main Post (大柱)' },
+      { key: 'small', label: 'Small Post (細柱)' },
+      { key: 'landing', label: 'Landing Post (平台柱)' }
+    ];
+    const POST_PROFILES = ['Square (方形)', 'Chamfered (斜角)', 'Fluted (開槽)'];
+    const HANDRAIL_PROFILES = ['Square (方形)', 'Round (圓形)', 'Mushroom (冬菇形)'];
+    const SPINDLE_TYPES = [
+      'Plain Iron (方鐵冇花)',
+      'Pattern Iron (方鐵有花)',
+      'Plain Wood (木枝冇花)',
+      'Turned Wood (木枝有花)',
+      'Glass (玻璃)'
+    ];
+
+    let jobs = JSON.parse(localStorage.getItem(STORAGE_KEY) || '[]');
+    if (!jobs.length) {
+      jobs = [{
+        id: Date.now(),
+        date: '2026-12',
+        area: 'Pickering',
+        material: 'Red Oak',
+        style: 'Modern',
+        color: 'Natural Stain',
+        price: 4500,
+        treads: { box: 10, cap1: 5, cap2: 0, bull1: 0, bull2: 1, winder: 0, pie: 0, landing: 0 },
+        posts: { main: 1, small: 1, landing: 1 },
+        postProfile: 'Square (方形)',
+        handrail: 'Square (方形)',
+        spindles: 'Plain Iron (方鐵冇花)',
+        notes: '第三級右邊牆身歪半吋，用楔木墊平先上膠。',
+        beforePhotos: [],
+        afterPhotos: [],
+        logs: [
+          { day: 'Day 1', text: '拆舊踏步、修底板、度位。', photos: [] },
+          { day: 'Day 2', text: '裝踏步、開大柱、修邊收口。', photos: [] }
+        ]
+      }];
+      saveStore();
+    }
+
+    let isPortfolio = false;
+    let draft = null;
+
+    function saveStore() {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(jobs));
+    }
+
+    function getPrivateTitle(j) {
+      return `${j.date || 'YYYY-MM'} | ${j.area || 'Area'} | ${j.material || 'Material'} ${j.style || ''}`.trim();
+    }
+    function getPortfolioTitle(j) {
+      return `${j.material || 'Material'} ${j.style || ''} Staircase - ${j.area || 'Area'}`.replace(/\s+/g, ' ').trim();
+    }
+
+    function toggleMode() {
+      isPortfolio = !isPortfolio;
+      document.body.classList.toggle('portfolio-mode', isPortfolio);
+      document.getElementById('modeLabel').textContent = isPortfolio
+        ? '作品集展示模式（已隱藏價錢及筆記）'
+        : '私密紀錄模式（顯示價錢/筆記）';
+      document.getElementById('modeToggleBtn').textContent = isPortfolio ? '🔒 返私密模式' : '✨ 作品集模式';
+    }
+
+    function compressImage(file) {
+      return new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          const img = new Image();
+          img.onload = () => {
+            const canvas = document.createElement('canvas');
+            const maxW = 800;
+            const scale = img.width > maxW ? maxW / img.width : 1;
+            canvas.width = img.width * scale;
+            canvas.height = img.height * scale;
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            resolve(canvas.toDataURL('image/jpeg', 0.72));
+          };
+          img.src = e.target.result;
+        };
+        reader.readAsDataURL(file);
+      });
+    }
+
+    function showList() {
+      document.getElementById('listView').classList.remove('hidden');
+      document.getElementById('detailView').classList.add('hidden');
+      document.getElementById('formView').classList.add('hidden');
+      renderList();
+    }
+
+    function renderList() {
+      const el = document.getElementById('listView');
+      el.innerHTML = jobs.map(j => {
+        const totalTreads = Object.values(j.treads || {}).reduce((a, b) => a + b, 0);
+        const thumb = j.afterPhotos?.[0] || j.beforePhotos?.[0] || '';
+        return `
+          <article onclick="openDetail(${j.id})" class="bg-white rounded-2xl border border-[#e4dad0] p-3 shadow-sm flex gap-3 cursor-pointer">
+            <div class="w-20 h-20 rounded-xl bg-[#efe7dd] overflow-hidden shrink-0 flex items-center justify-center text-xs text-[#786658]">
+              ${thumb ? `<img src="${thumb}" class="w-full h-full object-cover" />` : '未有相'}
+            </div>
+            <div class="min-w-0 flex-1">
+              <div class="private-only font-bold text-sm truncate">${getPrivateTitle(j)}</div>
+              <div class="portfolio-only font-bold text-sm truncate">${getPortfolioTitle(j)}</div>
+              <div class="text-xs text-[#786658] mt-1">${totalTreads} 級 · ${j.color || '-'} · ${j.handrail || '-'}</div>
+              <div class="private-only text-xs font-semibold text-[#9c6234] mt-1.5">${j.price ? '$' + Number(j.price).toLocaleString() : '未填價錢'}</div>
+            </div>
+          </article>
+        `;
+      }).join('');
+    }
+
+    function openDetail(id) {
+      const j = jobs.find(x => x.id === id);
+      if (!j) return;
+      document.getElementById('listView').classList.add('hidden');
+      document.getElementById('formView').classList.add('hidden');
+      const el = document.getElementById('detailView');
+      el.classList.remove('hidden');
+
+      const treadSummary = TREAD_KEYS.filter(t => j.treads?.[t.key] > 0)
+        .map(t => `<span class="px-2 py-1 rounded-lg bg-[#faf7f3] border border-[#e4dad0] text-xs">${t.label}: <b>${j.treads[t.key]}</b></span>`).join('') || '<span class="text-xs text-[#786658]">未填</span>';
+      const postSummary = POST_KEYS.filter(p => j.posts?.[p.key] > 0)
+        .map(p => `<span class="px-2 py-1 rounded-lg bg-[#faf7f3] border border-[#e4dad0] text-xs">${p.label}: <b>${j.posts[p.key]}</b></span>`).join('') || '<span class="text-xs text-[#786658]">未填</span>';
+
+      el.innerHTML = `
+        <button onclick="showList()" class="text-sm text-[#786658] font-medium">← 返回清單</button>
+        <div class="bg-white rounded-2xl p-4 border border-[#e4dad0] space-y-4">
+          <div>
+            <h2 class="private-only text-lg font-bold">${getPrivateTitle(j)}</h2>
+            <h2 class="portfolio-only text-lg font-bold">${getPortfolioTitle(j)}</h2>
+            <p class="text-xs text-[#786658] mt-1">顏色 / Stain: ${j.color || '-'} <span class="private-only">· 參考價: <b>${j.price ? '$' + Number(j.price).toLocaleString() : '-'}</b></span></p>
+          </div>
+
+          <div>
+            <h3 class="text-xs font-bold text-[#786658] mb-1.5">踏步結構 (Treads Breakdown)</h3>
+            <div class="flex flex-wrap gap-1.5">${treadSummary}</div>
+          </div>
+
+          <div class="space-y-2">
+            <h3 class="text-xs font-bold text-[#786658]">柱 / 扶手 / 欄杆</h3>
+            <div class="flex flex-wrap gap-1.5">${postSummary}</div>
+            <div class="text-xs">Post Profile: <b>${j.postProfile || '-'}</b> · Handrail: <b>${j.handrail || '-'}</b> · Spindles: <b>${j.spindles || '-'}</b></div>
+          </div>
+
+          <div class="private-only bg-amber-50 border border-amber-200 rounded-xl p-3">
+            <div class="text-xs font-bold text-amber-900 mb-1">踩坑筆記 / 問題解決</div>
+            <p class="text-xs text-amber-900 whitespace-pre-wrap">${j.notes || '未有紀錄'}</p>
+          </div>
+
+          <!-- Before / After Galleries -->
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold">Before 相片 (${j.beforePhotos.length})</h3>
+              <label class="text-xs text-[#9c6234] font-semibold cursor-pointer">+ 加相<input type="file" accept="image/*" multiple class="hidden" onchange="addJobPhotos(event, ${j.id}, 'before')" /></label>
+            </div>
+            <div class="flex gap-2 overflow-x-auto pb-1">
+              ${j.beforePhotos.map(src => `<img src="${src}" onclick="viewImg(this.src)" class="w-24 h-24 rounded-xl object-cover shrink-0 cursor-pointer" />`).join('') || '<span class="text-xs text-[#786658]">未有相</span>'}
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold">After 相片 (${j.afterPhotos.length})</h3>
+              <label class="text-xs text-[#9c6234] font-semibold cursor-pointer">+ 加相<input type="file" accept="image/*" multiple class="hidden" onchange="addJobPhotos(event, ${j.id}, 'after')" /></label>
+            </div>
+            <div class="flex gap-2 overflow-x-auto pb-1">
+              ${j.afterPhotos.map(src => `<img src="${src}" onclick="viewImg(this.src)" class="w-24 h-24 rounded-xl object-cover shrink-0 cursor-pointer" />`).join('') || '<span class="text-xs text-[#786658]">未有相</span>'}
+            </div>
+          </div>
+
+          <!-- Daily Progress Logs -->
+          <div class="private-only space-y-3 pt-2 border-t border-[#e4dad0]">
+            <div class="flex items-center justify-between">
+              <h3 class="text-sm font-bold">施工日誌 & 每日進程相</h3>
+              <button onclick="addLogDay(${j.id})" class="text-xs bg-[#efe7dd] px-2.5 py-1 rounded-lg font-semibold">+ 新增日誌</button>
+            </div>
+            ${(j.logs || []).map((l, idx) => `
+              <div class="bg-[#faf7f3] rounded-xl p-3 space-y-2">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold">${l.day}</span>
+                  <label class="text-xs text-[#9c6234] cursor-pointer">+ 影相/加相<input type="file" accept="image/*" multiple class="hidden" onchange="addLogPhotos(event, ${j.id}, ${idx})" /></label>
+                </div>
+                <p class="text-xs text-[#2c211a]">${l.text}</p>
+                <div class="flex gap-2 overflow-x-auto">
+                  ${(l.photos || []).map(src => `<img src="${src}" onclick="viewImg(this.src)" class="w-16 h-16 rounded-lg object-cover shrink-0 cursor-pointer" />`).join('')}
+                </div>
+              </div>
+            `).join('')}
+          </div>
+
+          <button onclick="deleteJob(${j.id})" class="private-only w-full py-2 text-xs text-red-600 border border-red-200 rounded-xl">刪除此 Job</button>
+        </div>
+      `;
+    }
+
+    function viewImg(src) {
+      document.getElementById('imgModalSrc').src = src;
+      document.getElementById('imgModal').classList.remove('hidden');
+    }
+
+    async function addJobPhotos(e, id, type) {
+      const j = jobs.find(x => x.id === id);
+      if (!j) return;
+      const arr = type === 'before' ? j.beforePhotos : j.afterPhotos;
+      for (const f of e.target.files) arr.push(await compressImage(f));
+      saveStore();
+      openDetail(id);
+    }
+
+    async function addLogPhotos(e, id, idx) {
+      const j = jobs.find(x => x.id === id);
+      if (!j) return;
+      j.logs[idx].photos = j.logs[idx].photos || [];
+      for (const f of e.target.files) j.logs[idx].photos.push(await compressImage(f));
+      saveStore();
+      openDetail(id);
+    }
+
+    function addLogDay(id) {
+      const j = jobs.find(x => x.id === id);
+      if (!j) return;
+      const dayNum = (j.logs?.length || 0) + 1;
+      const text = prompt(`Day ${dayNum} 做咗咩？`);
+      if (!text) return;
+      j.logs.push({ day: `Day ${dayNum}`, text, photos: [] });
+      saveStore();
+      openDetail(id);
+    }
+
+    function deleteJob(id) {
+      if (!confirm('確定刪除此 Job 紀錄？')) return;
+      jobs = jobs.filter(x => x.id !== id);
+      saveStore();
+      showList();
+    }
+
+    function openNewForm() {
+      const now = new Date();
+      draft = {
+        treads: { box: 0, cap1: 0, cap2: 0, bull1: 0, bull2: 0, winder: 0, pie: 0, landing: 0 },
+        posts: { main: 0, small: 0, landing: 0 },
+        postProfile: POST_PROFILES[0],
+        handrail: HANDRAIL_PROFILES[0],
+        spindles: SPINDLE_TYPES[0],
+        beforePhotos: [],
+        afterPhotos: []
+      };
+      document.getElementById('fDate').value = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+      document.getElementById('fArea').value = '';
+      document.getElementById('fMaterial').value = 'Red Oak';
+      document.getElementById('fStyle').value = 'Modern';
+      document.getElementById('fColor').value = '';
+      document.getElementById('fPrice').value = '';
+      document.getElementById('fNotes').value = '';
+      document.getElementById('previewBefore').innerHTML = '';
+      document.getElementById('previewAfter').innerHTML = '';
+
+      renderSteppers();
+      renderChips();
+      updateTitlePreview();
+      document.getElementById('listView').classList.add('hidden');
+      document.getElementById('detailView').classList.add('hidden');
+      document.getElementById('formView').classList.remove('hidden');
+    }
+
+    function renderSteppers() {
+      document.getElementById('treadSteppers').innerHTML = TREAD_KEYS.map(t => `
+        <div class="flex items-center justify-between bg-[#faf7f3] rounded-xl px-3 py-2 border border-[#e4dad0]">
+          <span class="text-xs font-medium">${t.label}</span>
+          <div class="flex items-center gap-3">
+            <button type="button" class="stepper-btn" onclick="step('treads','${t.key}',-1)">-</button>
+            <span class="w-5 text-center text-sm font-bold">${draft.treads[t.key]}</span>
+            <button type="button" class="stepper-btn" onclick="step('treads','${t.key}',1)">+</button>
+          </div>
+        </div>
+      `).join('');
+      const total = Object.values(draft.treads).reduce((a, b) => a + b, 0);
+      document.getElementById('treadTotalBadge').textContent = `總數: ${total} 級`;
+
+      document.getElementById('postSteppers').innerHTML = POST_KEYS.map(p => `
+        <div class="flex items-center justify-between bg-[#faf7f3] rounded-xl px-3 py-2 border border-[#e4dad0]">
+          <span class="text-xs font-medium">${p.label}</span>
+          <div class="flex items-center gap-3">
+            <button type="button" class="stepper-btn" onclick="step('posts','${p.key}',-1)">-</button>
+            <span class="w-5 text-center text-sm font-bold">${draft.posts[p.key]}</span>
+            <button type="button" class="stepper-btn" onclick="step('posts','${p.key}',1)">+</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function step(group, key, delta) {
+      draft[group][key] = Math.max(0, (draft[group][key] || 0) + delta);
+      renderSteppers();
+    }
+
+    function renderChips() {
+      document.getElementById('postProfileChips').innerHTML = POST_PROFILES.map(v =>
+        `<span class="chip ${draft.postProfile === v ? 'active' : ''}" onclick="draft.postProfile='${v}';renderChips()">${v}</span>`).join('');
+      document.getElementById('handrailChips').innerHTML = HANDRAIL_PROFILES.map(v =>
+        `<span class="chip ${draft.handrail === v ? 'active' : ''}" onclick="draft.handrail='${v}';renderChips()">${v}</span>`).join('');
+      document.getElementById('spindleChips').innerHTML = SPINDLE_TYPES.map(v =>
+        `<span class="chip ${draft.spindles === v ? 'active' : ''}" onclick="draft.spindles='${v}';renderChips()">${v}</span>`).join('');
+    }
+
+    function updateTitlePreview() {
+      const tmp = {
+        date: document.getElementById('fDate').value,
+        area: document.getElementById('fArea').value || 'Area',
+        material: document.getElementById('fMaterial').value || 'Material',
+        style: document.getElementById('fStyle').value || ''
+      };
+      document.getElementById('previewPrivateTitle').textContent = '私密: ' + getPrivateTitle(tmp);
+      document.getElementById('previewPortfolioTitle').textContent = '作品集: ' + getPortfolioTitle(tmp);
+    }
+
+    async function handleFormPhotos(e, type) {
+      const target = type === 'before' ? draft.beforePhotos : draft.afterPhotos;
+      const box = document.getElementById(type === 'before' ? 'previewBefore' : 'previewAfter');
+      for (const f of e.target.files) {
+        const data = await compressImage(f);
+        target.push(data);
+        box.innerHTML += `<img src="${data}" class="w-16 h-16 rounded-lg object-cover shrink-0" />`;
+      }
+    }
+
+    function saveJob() {
+      jobs.unshift({
+        id: Date.now(),
+        date: document.getElementById('fDate').value,
+        area: document.getElementById('fArea').value.trim(),
+        material: document.getElementById('fMaterial').value.trim(),
+        style: document.getElementById('fStyle').value.trim(),
+        color: document.getElementById('fColor').value.trim(),
+        price: document.getElementById('fPrice').value,
+        treads: { ...draft.treads },
+        posts: { ...draft.posts },
+        postProfile: draft.postProfile,
+        handrail: draft.handrail,
+        spindles: draft.spindles,
+        notes: document.getElementById('fNotes').value.trim(),
+        beforePhotos: draft.beforePhotos,
+        afterPhotos: draft.afterPhotos,
+        logs: []
+      });
+      saveStore();
+      showList();
+    }
+
+    function exportBackup() {
+      const blob = new Blob([JSON.stringify(jobs, null, 2)], { type: 'application/json' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `stair-job-log-backup-${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+    }
+
+    function importBackup(e) {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (Array.isArray(parsed)) {
+            jobs = parsed;
+            saveStore();
+            showList();
+            alert('還原成功！');
+          }
+        } catch {
+          alert('備份檔格式唔啱');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    showList();
+  </script>
+</body>
+</html>
